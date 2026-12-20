@@ -1,0 +1,4 @@
+[submodule "al-khaser"]
+	path = al-khaser
+	url = https://github.com/MJ-bin/al-khaser_forked.git
+	branch = kvm-cpuid-svm-asid

@@ -1,0 +1,6 @@
+real-CPU AMD dumps: 187, flagged: 0, unparsed: 0 (skipped 3 dumps taken under a hypervisor)
+SVM ASID counts (CPUID 0x8000000A EBX) reported by these CPUs:
+       8 ASIDs: 13 dumps
+      64 ASIDs: 25 dumps
+   32768 ASIDs: 100 dumps
+   65536 ASIDs: 19 dumps
