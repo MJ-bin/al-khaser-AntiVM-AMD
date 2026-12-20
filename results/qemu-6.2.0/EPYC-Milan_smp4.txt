@@ -22,7 +22,7 @@ CPUID 0000000D: 00000008-00000980-00000000-00000000 [SL 09]
 CPUID 40000000: 40000001-4B4D564B-564B4D56-0000004D
 CPUID 40000001: 0100007B-00000000-00000000-00000000
 CPUID 80000000: 8000001E-68747541-444D4163-69746E65
-CPUID 80000001: 00A00F11-00000000-00C003F7-2FD3FBFF
+CPUID 80000001: 00A00F11-00000000-00C003F3-2FD3FBFF
 CPUID 80000002: 20444D41-43595045-6C694D2D-50206E61
 CPUID 80000003: 65636F72-726F7373-00000000-00000000
 CPUID 80000004: 00000000-00000000-00000000-00000000
@@ -31,7 +31,7 @@ CPUID 80000006: 00000000-42004200-02006140-01008140
 CPUID 80000007: 00000000-00000000-00000000-00000000
 CPUID 80000008: 00003028-0100D205-00002003-00000000
 CPUID 80000009: 00000000-00000000-00000000-00000000
-CPUID 8000000A: 00000001-00000010-00000000-10000009
+CPUID 8000000A: 00000000-00000000-00000000-00000000
 CPUID 8000000B: 00000000-00000000-00000000-00000000
 CPUID 8000000C: 00000000-00000000-00000000-00000000
 CPUID 8000000D: 00000000-00000000-00000000-00000000
@@ -56,5 +56,42 @@ CPUID 8000001D: 00000043-01C0003F-000003FF-00000000 [SL 02]
 CPUID 8000001D: 0000C163-03C0003F-00007FFF-00000006 [SL 03]
 CPUID 8000001E: 00000000-00000000-00000000-00000000
 === CHECKS BEGIN
-kvm_cpuid_svm_asids                      [ BAD  ]
+kvm_cpuid_svm_asids                      [ GOOD ]
 === CHECKS END
+qemu-system-x86_64: warning: 9p: Multiple devices detected in same VirtFS export, which might lead to file ID collisions and severe misbehaviours on guest! You should either use a separate export for each device shared from host or use virtfs option 'multidevs=remap'!
+=== ALKHASER BEGIN
+# wine-11.0
+[al-khaser version 0.82]
+-------------------------[Initialisation]-------------------------
+
+[*] You are running: Microsoft Windows 10  (build 19045) 64-bit
+[*] Warning: API ntdll.dll!CsrGetProcessId was expected to exist but was not found.
+[*] Warning: API WUDFPlatform.dll!WudfIsAnyDebuggerPresent was expected to exist but was not found.
+[*] Warning: API WUDFPlatform.dll!WudfIsKernelDebuggerPresent was expected to exist but was not found.
+[*] Warning: API WUDFPlatform.dll!WudfIsUserDebuggerPresent was expected to exist but was not found.
+
+-------------------------[KVM Detection]-------------------------
+[*] Checking file C:\windows\System32\drivers\balloon.sys                                          [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\netkvm.sys                                           [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\pvpanic.sys                                          [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viofs.sys                                            [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viogpudo.sys                                         [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\vioinput.sys                                         [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viorng.sys                                           [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\vioscsi.sys                                          [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\vioser.sys                                           [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viostor.sys                                          [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\vioscsi                                         [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\viostor                                         [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\VirtIO-FS Service                               [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\VirtioSerial                                    [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\BALLOON                                         [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\BalloonService                                  [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\netkvm                                          [ GOOD ]
+[*] Checking reg key SYSTEM\CurrentControlSet\Enum\PCI\VEN_1AF4*                                   [ GOOD ]
+[*] Checking KVM virio directory                                                                   [ GOOD ]
+[*] Checking SVM ASID count using cpuid(0x8000000A)                                                [ GOOD ]
+
+
+Analysis done, I hope you didn't get red flags :)
+=== ALKHASER END

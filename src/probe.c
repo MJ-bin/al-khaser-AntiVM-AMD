@@ -2,13 +2,17 @@
 // Runs on a Linux host, or as /init inside a minimal QEMU/KVM guest.
 #define _GNU_SOURCE
 #include <fcntl.h>
+#include <linux/kvm.h>
 #include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mount.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "compat.h"
@@ -150,6 +154,34 @@ static void dump_all(void)
     dump_range(0x80000000, 0xff);
 }
 
+// What KVM itself offers (KVM_GET_SUPPORTED_CPUID), before the VMM adjusts it.
+static int dump_kvm(void)
+{
+    enum { MAX_ENTRIES = 256 };
+    struct kvm_cpuid2 *c;
+    int fd = open("/dev/kvm", O_RDWR);
+    if (fd < 0) {
+        perror("/dev/kvm");
+        return 2;
+    }
+    pin_first_cpu();
+    c = calloc(1, sizeof *c + MAX_ENTRIES * sizeof c->entries[0]);
+    c->nent = MAX_ENTRIES;
+    if (ioctl(fd, KVM_GET_SUPPORTED_CPUID, c) < 0) {
+        perror("KVM_GET_SUPPORTED_CPUID");
+        return 2;
+    }
+    printf("# KVM_GET_SUPPORTED_CPUID\n");
+    for (unsigned i = 0; i < c->nent; i++) {
+        const struct kvm_cpuid_entry2 *e = &c->entries[i];
+        int r[4] = { (int)e->eax, (int)e->ebx, (int)e->ecx, (int)e->edx };
+        print_row(e->function, e->flags & KVM_CPUID_FLAG_SIGNIFCANT_INDEX ? (int)e->index : -1, r);
+    }
+    free(c);
+    close(fd);
+    return 0;
+}
+
 #if __has_include("alkhaser_checks.inc")
 #include "alkhaser_checks.inc"
 #else
@@ -165,6 +197,77 @@ static int run_checks(void)
         printf("%-40s %s\n", alkhaser_checks[i].name, r == TRUE ? "[ BAD  ]" : "[ GOOD ]");
     }
     return hits;
+}
+
+// Value of "key=" on the kernel command line, or NULL.
+static const char *cmdline_arg(const char *key)
+{
+    static char buf[4096];
+    size_t n = strlen(key);
+    FILE *f = fopen("/proc/cmdline", "r");
+    if (!f || !fgets(buf, sizeof buf, f)) {
+        if (f)
+            fclose(f);
+        return NULL;
+    }
+    fclose(f);
+    for (char *t = strtok(buf, " \n"); t; t = strtok(NULL, " \n"))
+        if (!strncmp(t, key, n) && t[n] == '=')
+            return t + n + 1;
+    return NULL;
+}
+
+static void load_modules(void)
+{
+    char name[256], path[300];
+    FILE *f = fopen("/modules/order", "r");
+    while (f && fscanf(f, "%255s", name) == 1) {
+        snprintf(path, sizeof path, "/modules/%s", name);
+        int fd = open(path, O_RDONLY);
+        if (fd < 0 || syscall(SYS_finit_module, fd, "", 0) != 0)
+            perror(path);
+        if (fd >= 0)
+            close(fd);
+    }
+    if (f)
+        fclose(f);
+}
+
+// Mount the host's root file system (9p, read-only) and run al-khaser.exe
+// under the host's Wine via scripts/run_alkhaser.sh from the PoC checkout.
+static void run_alkhaser(const char *poc)
+{
+    char script[1024];
+    char *const envp[] = { "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=/tmp", NULL };
+    pid_t pid;
+    load_modules();
+    mkdir("/host", 0755);
+    if (mount("hostroot", "/host", "9p", MS_RDONLY, "trans=virtio,version=9p2000.L,msize=512000,cache=loose") != 0) {
+        perror("mount 9p hostroot");
+        return;
+    }
+    mount("proc", "/host/proc", "proc", 0, NULL);
+    mount("sysfs", "/host/sys", "sysfs", 0, NULL);
+    mount("devtmpfs", "/host/dev", "devtmpfs", 0, NULL);
+    // Bind the checkout to /run/poc before /tmp is replaced, so it may live under /tmp.
+    mount("tmpfs", "/host/run", "tmpfs", 0, "mode=755");
+    mkdir("/host/run/poc", 0755);
+    snprintf(script, sizeof script, "/host%s", poc);
+    if (mount(script, "/host/run/poc", NULL, MS_BIND, NULL) != 0) {
+        perror(script);
+        return;
+    }
+    mount("tmpfs", "/host/tmp", "tmpfs", 0, "mode=1777,size=80%");
+    snprintf(script, sizeof script, "/run/poc/scripts/run_alkhaser.sh");
+    pid = fork();
+    if (pid == 0) {
+        if (chroot("/host") != 0 || chdir("/tmp") != 0)
+            _exit(127);
+        execle("/bin/sh", "sh", script, (char *)NULL, envp);
+        _exit(127);
+    }
+    if (pid > 0)
+        waitpid(pid, NULL, 0);
 }
 
 static void init_guest(void)
@@ -188,6 +291,9 @@ static void init_guest(void)
     printf("=== DUMP END\n=== CHECKS BEGIN\n");
     run_checks();
     printf("=== CHECKS END\n");
+    const char *poc = cmdline_arg("poc");
+    if (poc)
+        run_alkhaser(poc);
     fflush(stdout);
     sync();
     reboot(RB_POWER_OFF);
@@ -203,6 +309,8 @@ int main(int argc, char **argv)
         dump_all();
         return 0;
     }
+    if (argc >= 2 && !strcmp(argv[1], "kvm"))
+        return dump_kvm();
     if (argc >= 2 && !strcmp(argv[1], "check")) {
         if (argc >= 3) {
             if (load_dump(argv[2]) != 0) {
@@ -213,6 +321,6 @@ int main(int argc, char **argv)
         }
         return run_checks() ? 1 : 0;
     }
-    fprintf(stderr, "usage: %s dump | check [instlatx64_dump.txt]\n", argv[0]);
+    fprintf(stderr, "usage: %s dump | kvm | check [instlatx64_dump.txt]\n", argv[0]);
     return 2;
 }

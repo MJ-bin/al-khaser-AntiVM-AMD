@@ -1,21 +1,22 @@
-qemu     cpu              smp  detected-by
-6.2.0    host             3    kvm_cpuid_svm_asids
-6.2.0    host             4    kvm_cpuid_svm_asids
-6.2.0    EPYC-Milan       3    kvm_cpuid_svm_asids
-6.2.0    EPYC-Milan       4    kvm_cpuid_svm_asids
-6.2.0    qemu64           3    kvm_cpuid_svm_asids
-6.2.0    qemu64           4    kvm_cpuid_svm_asids
-6.2.0    EPYC-Milan,+svm  3    kvm_cpuid_svm_asids
-6.2.0    EPYC-Milan,+svm  4    kvm_cpuid_svm_asids
-6.2.0    qemu64,+svm      3    kvm_cpuid_svm_asids
-6.2.0    qemu64,+svm      4    kvm_cpuid_svm_asids
-11.2.0   host             3    kvm_cpuid_svm_asids
-11.2.0   host             4    kvm_cpuid_svm_asids
-11.2.0   EPYC-Milan       3    -
-11.2.0   EPYC-Milan       4    -
-11.2.0   qemu64           3    -
-11.2.0   qemu64           4    -
-11.2.0   EPYC-Milan,+svm  3    kvm_cpuid_svm_asids
-11.2.0   EPYC-Milan,+svm  4    kvm_cpuid_svm_asids
-11.2.0   qemu64,+svm      3    kvm_cpuid_svm_asids
-11.2.0   qemu64,+svm      4    kvm_cpuid_svm_asids
+qemu     cpu              smp  probe  al-khaser.exe
+-        (bare metal)     -    GOOD   GOOD
+11.2.0   host             3    BAD    BAD
+11.2.0   host             4    BAD    BAD
+11.2.0   EPYC-Milan       3    GOOD   GOOD
+11.2.0   EPYC-Milan       4    GOOD   GOOD
+11.2.0   qemu64           3    GOOD   GOOD
+11.2.0   qemu64           4    GOOD   GOOD
+11.2.0   EPYC-Milan,+svm  3    BAD    BAD
+11.2.0   EPYC-Milan,+svm  4    BAD    BAD
+11.2.0   qemu64,+svm      3    BAD    BAD
+11.2.0   qemu64,+svm      4    BAD    BAD
+6.2.0    host             3    BAD    BAD
+6.2.0    host             4    BAD    BAD
+6.2.0    EPYC-Milan       3    GOOD   GOOD
+6.2.0    EPYC-Milan       4    GOOD   GOOD
+6.2.0    qemu64           3    GOOD   GOOD
+6.2.0    qemu64           4    GOOD   GOOD
+6.2.0    EPYC-Milan,+svm  3    BAD    BAD
+6.2.0    EPYC-Milan,+svm  4    BAD    BAD
+6.2.0    qemu64,+svm      3    BAD    BAD
+6.2.0    qemu64,+svm      4    BAD    BAD

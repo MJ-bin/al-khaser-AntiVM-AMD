@@ -69,3 +69,39 @@ CPUID 80000022: 00000001-00000006-00000000-00000000
 === CHECKS BEGIN
 kvm_cpuid_svm_asids                      [ BAD  ]
 === CHECKS END
+=== ALKHASER BEGIN
+# wine-11.0
+[al-khaser version 0.82]
+-------------------------[Initialisation]-------------------------
+
+[*] You are running: Microsoft Windows 10  (build 19045) 64-bit
+[*] Warning: API ntdll.dll!CsrGetProcessId was expected to exist but was not found.
+[*] Warning: API WUDFPlatform.dll!WudfIsAnyDebuggerPresent was expected to exist but was not found.
+[*] Warning: API WUDFPlatform.dll!WudfIsKernelDebuggerPresent was expected to exist but was not found.
+[*] Warning: API WUDFPlatform.dll!WudfIsUserDebuggerPresent was expected to exist but was not found.
+
+-------------------------[KVM Detection]-------------------------
+[*] Checking file C:\windows\System32\drivers\balloon.sys                                          [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\netkvm.sys                                           [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\pvpanic.sys                                          [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viofs.sys                                            [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viogpudo.sys                                         [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\vioinput.sys                                         [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viorng.sys                                           [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\vioscsi.sys                                          [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\vioser.sys                                           [ GOOD ]
+[*] Checking file C:\windows\System32\drivers\viostor.sys                                          [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\vioscsi                                         [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\viostor                                         [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\VirtIO-FS Service                               [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\VirtioSerial                                    [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\BALLOON                                         [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\BalloonService                                  [ GOOD ]
+[*] Checking reg key SYSTEM\ControlSet001\Services\netkvm                                          [ GOOD ]
+[*] Checking reg key SYSTEM\CurrentControlSet\Enum\PCI\VEN_1AF4*                                   [ GOOD ]
+[*] Checking KVM virio directory                                                                   [ GOOD ]
+[*] Checking SVM ASID count using cpuid(0x8000000A)                                                [ BAD  ]
+
+
+Analysis done, I hope you didn't get red flags :)
+=== ALKHASER END

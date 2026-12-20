@@ -2,89 +2,91 @@
 
 Reproduction kit for the al-khaser check `kvm_cpuid_svm_asids`
 (submodule `al-khaser/`, branch `kvm-cpuid-svm-asid`, part of
-[ayoubfaouzi/al-khaser#313](https://github.com/ayoubfaouzi/al-khaser/issues/313)).
-
-## The check
-
-On AMD CPUs, `CPUID 0x8000000A` (SVM features) returns the number of ASIDs in EBX.
-
-- QEMU hard-codes 16 whenever it exposes SVM to a guest
-  (`target/i386/cpu.c`: `*ebx = 0x00000010; /* nr of ASIDs */`, same in 6.2.0 and 11.2.0).
-- Real AMD CPUs report 8, 64, 32768 or 65536 (see below).
-
-The check returns TRUE when the vendor is `AuthenticAMD`, SVM is reported in
-`CPUID 0x80000001 ECX[2]`, and `CPUID 0x8000000A EBX == 16`.
-This is the KVM part of section 5.31 of Graham Sutherland's paper
+[ayoubfaouzi/al-khaser#313](https://github.com/ayoubfaouzi/al-khaser/issues/313)),
+based on section 5.31 of
 [Detecting virtualisation platforms using the CPUID instruction](https://poly.nomial.co.uk/files/cpuid_vm_detection.pdf).
-The paper lists EBX = 8 for KVM; under QEMU the value is 16.
+
+## Check
+
+| step | CPUID | condition |
+|---|---|---|
+| 1 | `0x0` | vendor is `AuthenticAMD` |
+| 2 | `0x80000001` ECX[2] | SVM = 1 |
+| 3 | `0x8000000A` EBX | ASID count = 16 → KVM |
+
+## Run
+
+```sh
+git clone --recurse-submodules https://github.com/MJ-bin/al-khaser-AntiVM-AMD && cd al-khaser-AntiVM-AMD
+./scripts/build_qemu.sh 6.2.0    # QEMU from source -> build/qemu-6.2.0
+./scripts/build_qemu.sh 11.2.0
+./scripts/build.sh               # probe, al-khaser.exe (release), guest initramfs and kernel
+./scripts/run_matrix.sh          # bare metal, KVM, QEMU/KVM guests -> results/
+./scripts/check_dumps.sh         # public real-CPU AMD dumps -> results/real_cpus.txt
+```
+
+```sh
+./build/probe dump               # full CPUID dump
+./build/probe kvm                # KVM_GET_SUPPORTED_CPUID
+./build/probe check [dump.txt]   # the check, live or replayed from a dump
+./scripts/run_alkhaser.sh        # al-khaser.exe --check KVM under Wine
+```
+
+| requirement | |
+|---|---|
+| host | AMD CPU, `/dev/kvm` access (e.g. `kvm` group), 4 GB free RAM per guest |
+| tools | gcc with static glibc, cpio, curl, python3, QEMU build dependencies (ninja, glib, pixman; `libcap-ng-dev` for 9p in QEMU 6.2) |
+| Wine | `wine` in `PATH` (tested: 11.0). Guests use the host's Wine through a read-only 9p share of `/` |
+| guest kernel | `/boot/vmlinuz-$(uname -r)` (or `$KERNEL`, or `apt-get download`) with 9p modules from `/lib/modules/$(uname -r)` |
+| al-khaser.exe | release [`al-khaser-000b3a9`](https://github.com/MJ-bin/al-khaser-AntiVM-AMD/releases/tag/al-khaser-000b3a9): submodule commit `000b3a9`, MSVC 14.44 (v143), `MSBuild.exe /m /p:Platform=x64 /p:Configuration=Release al-khaser.sln` as in al-khaser's CI. `build.sh` checks its SHA256 |
 
 ## Results
 
-Host: AMD Ryzen 9 7950X (Zen 4), Linux 6.8, `kvm_amd nested=1`.
-QEMU 6.2.0 (Ubuntu 22.04 package) and 11.2.0 (built from source).
-Raw CPUID dumps for every run are in [`results/`](results/).
+Ryzen 9 7950X, Linux 6.8 (`kvm_amd nested=1`), QEMU built from source, Wine 11.0.
+3 and 4 vCPUs gave the same result ([`results/summary.txt`](results/summary.txt)).
+Under KVM, QEMU hides SVM from named CPU models unless `+svm` is given, so the check needs a guest that sees SVM.
 
-| QEMU | `-cpu` | SVM in guest | ASIDs | check |
-|---|---|---|---|---|
-| (bare metal) | - | yes | 32768 | not detected |
-| 6.2.0 | `host`, `EPYC-Milan`, `qemu64` (with or without `+svm`) | yes | 16 | **detected** |
-| 11.2.0 | `host` | yes | 16 | **detected** |
-| 11.2.0 | `EPYC-Milan,+svm`, `qemu64,+svm` | yes | 16 | **detected** |
-| 11.2.0 | `EPYC-Milan`, `qemu64` | no | - | not detected |
+| environment | `-cpu` | SVM in guest | ASIDs | probe | al-khaser.exe |
+|---|---|---|---|---|---|
+| bare metal | - | yes | 32768 | not detected | not detected |
+| QEMU 6.2.0, 11.2.0 | `host`, `EPYC-Milan,+svm`, `qemu64,+svm` | yes | 16 | **detected** | **detected** |
+| QEMU 6.2.0, 11.2.0 | `EPYC-Milan`, `qemu64` | no (hidden by QEMU) | - | not detected | not detected |
 
-Each configuration was run with 3 and 4 vCPUs with the same result
-([`results/summary.txt`](results/summary.txt)). QEMU 11.2.0 does not expose SVM
-for named CPU models under KVM unless `+svm` is given, so the check needs a guest
-that sees SVM (`-cpu host`, or `+svm`).
-
-Real CPUs ([`results/real_cpus.txt`](results/real_cpus.txt)): the same check,
-replayed against the public [InstLatx64](https://github.com/InstLatx64/InstLatx64)
-AuthenticAMD dumps, flags 0 of 187 dumps. ASID counts seen there:
-
-| ASIDs | dumps |
+| public real AMD dumps ([`results/real_cpus.txt`](results/real_cpus.txt)) | |
 |---|---|
-| 8 | 13 |
-| 64 | 25 |
-| 32768 | 100 |
-| 65536 | 19 |
+| dumps / false positives | 187 / 0 |
+| ASID counts | 8: 13, 64: 25, 32768: 100, 65536: 19 |
 
-Other KVM items in the paper, checked on the same runs:
-5.29 (`0x80000008` EDX) did not trigger in any run, because KVM now filters
-`0x80000008` EBX. 5.36 (`0x8000001D` cache sharing larger than the vCPU count)
-triggered only with QEMU 11.2.0 and 3 vCPUs. It is not part of this change
-because its false-positive rate on real systems with disabled cores could not be
-measured from public dumps.
-
-## Reproduce
-
-Requirements: AMD host with KVM (`/dev/kvm` access, e.g. the `kvm` group),
-`gcc` with static glibc, `cpio`, `curl`, `python3`, `qemu-system-x86_64`.
+## Why 16 and not 8 (paper 5.31)
 
 ```sh
-git clone --recurse-submodules <this repository>
-cd al-khaser-AntiVM-AMD
-./scripts/build.sh            # probe, guest initramfs, kernel
-./scripts/build_qemu.sh 11.2.0  # optional: extra QEMU version under build/
-./scripts/run_matrix.sh       # bare metal + QEMU/KVM guests -> results/
-./scripts/check_dumps.sh      # public real-CPU AMD dumps -> results/real_cpus.txt
+grep -h 8000000A results/kvm_supported.txt results/qemu-6.2.0/host_smp3.txt
 ```
 
-`build.sh` uses `$KERNEL` if set, otherwise `/boot/vmlinuz-$(uname -r)` if readable,
-otherwise `apt-get download linux-image-$(uname -r)`.
+| layer | `0x8000000A` | EBX | source (versions checked) |
+|---|---|---|---|
+| KVM | `00000001-00000008-00000000-1201147B` | 8 | `arch/x86/kvm/cpuid.c`: `entry->ebx = 8` (Linux 5.4, 6.8, 6.10) |
+| QEMU guest | `00000001-00000010-00000000-1001147B` | 16 | `target/i386/cpu.c`: `*ebx = 0x00000010` (QEMU 1.0 to 11.2.0) |
 
-## How it works
+QEMU overwrites KVM's value, so a QEMU guest never reports 8.
+8 also occurs on real CPUs, so it is not used. VMMs other than QEMU were not measured.
 
-- `scripts/extract_checks.sh` copies the `kvm_cpuid_*` functions verbatim from
-  `al-khaser/al-khaser/AntiVM/KVM.cpp`. `src/compat.h` maps `__cpuid` and the
-  Windows types, so the same source compiles on Linux.
-- `src/probe.c` dumps every CPUID leaf (InstLatx64 format) and runs the check,
-  either with the real `cpuid` instruction or replayed from a dump file.
-  It pins itself to the first CPU, so the dumps are identical between runs on the
-  same host and can be compared with `diff` against `results/`.
-- In a guest, `probe` is `/init` of a one-file initramfs: it prints the dump and
-  the check result on the serial console, then powers off (about 1 s per run).
+## Other KVM items in the paper
 
-## Windows
+```sh
+grep -h 80000008 results/host.txt results/kvm_supported.txt results/qemu-6.2.0/host_smp3.txt
+```
 
-`scripts/build_alkhaser.bat` builds the submodule with `msbuild` as in al-khaser's CI.
-Run `al-khaser.exe --check KVM` in a Windows guest that sees SVM.
+| item | result | reason |
+|---|---|---|
+| 5.29 EBX rule | not triggered | KVM clears some of the bits (bare metal `191EF257`, KVM `1302D205`) |
+| 5.29 ECX[7:0] rule | not triggered | KVM keeps the host value (`0x1F`); QEMU overwrites it with vCPUs - 1 |
+| 5.36 | triggered only with QEMU 11.2.0 and 3 vCPUs | false-positive rate on real CPUs not measurable, so not included |
+
+## Layout
+
+| file | role |
+|---|---|
+| `src/probe.c`, `src/compat.h` | CPUID dump, check and replay. Pinned to the first CPU, so `diff` against `results/` works on the same host. As the guest `/init` it mounts the host root (9p, read-only), runs `run_alkhaser.sh`, then powers off |
+| `scripts/extract_checks.sh` | copies the `kvm_cpuid_*` functions verbatim from the submodule's `KVM.cpp` |
+| `scripts/run_alkhaser.sh` | `al-khaser.exe --check KVM` under Wine in a fresh prefix, on the host and in guests |
